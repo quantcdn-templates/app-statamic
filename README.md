@@ -8,6 +8,7 @@ A production-ready Statamic CMS template for Quant Cloud, featuring PHP 8.4, Apa
 
 - **Statamic 5** - The radically different flat-file CMS built on Laravel
 - **PHP 8.4** with common extensions (GD, PDO, BCMath, EXIF, etc.)
+- **PHP 8.5** images are also published: each tag has a `-php8.5` variant (for example `:latest-php8.5`). The tags without a suffix stay on PHP 8.4.
 - **Apache + mod_php** - Simple single-container setup
 - **Flat-file by default** - No database required
 - **Composer** for dependency management

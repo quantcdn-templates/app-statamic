@@ -36,6 +36,13 @@ jobs:
       contents: read
       packages: write
 
+    strategy:
+      # A failure on one PHP line must not cancel the other.
+      fail-fast: false
+      matrix:
+        # 8.4 publishes the existing tags; other lines add a -php<version> suffix to each tag.
+        php: ['8.4', '8.5']
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -47,10 +54,12 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: |
+            PHP_VERSION=${{ matrix.php }}
           load: true
           tags: temp-version-check:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=php${{ matrix.php }}
+          cache-to: type=gha,scope=php${{ matrix.php }},mode=max
 
       - name: Detect Statamic version
         id: version
@@ -111,6 +120,25 @@ jobs:
             echo "EOF" >> $GITHUB_OUTPUT
           fi
 
+      - name: Add the PHP line suffix to the tags
+        id: ptags
+        run: |
+          # The default PHP line keeps the existing tags; other lines get -php<version> on each tag.
+          TAGS=$(printf '%s' "$RAW_TAGS" | tr ',' '\n' | sed '/^[[:space:]]*$/d')
+          if [ "${{ matrix.php }}" != "8.4" ]; then
+            TAGS=$(printf '%s\n' "$TAGS" | sed 's/$/-php${{ matrix.php }}/')
+          fi
+          FIRST=$(printf '%s\n' "$TAGS" | head -1)
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "$TAGS"
+            echo "EOF"
+            echo "first=$FIRST"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Tags for PHP ${{ matrix.php }}:\n%s\n' "$TAGS"
+        env:
+          RAW_TAGS: ${{ steps.tags.outputs.tags }}
+
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
         with:
@@ -122,15 +150,17 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: |
+            PHP_VERSION=${{ matrix.php }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: ${{ steps.ptags.outputs.tags }}
           cache-from: |
-            type=gha
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache
+            type=gha,scope=php${{ matrix.php }}
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache${{ matrix.php != '8.4' && format('-php{0}', matrix.php) || '' }}
           cache-to: |
-            type=gha,mode=max
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache,mode=max
+            type=gha,scope=php${{ matrix.php }},mode=max
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache${{ matrix.php != '8.4' && format('-php{0}', matrix.php) || '' }},mode=max
 
       - name: Test container startup
         run: |
