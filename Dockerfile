@@ -1,3 +1,4 @@
+ARG PHP_VERSION=8.4
 # Front-end assets. The layout loads them through the Vite manifest, which
 # only exists after `vite build`; the PHP image has no Node, so build here.
 FROM node:22-alpine AS assets
@@ -10,7 +11,7 @@ COPY src/resources ./resources
 COPY src/content ./content
 RUN npm run build
 
-FROM ghcr.io/quantcdn-templates/app-apache-php:8.4
+FROM ghcr.io/quantcdn-templates/app-apache-php:${PHP_VERSION}
 
 # Remap www-data to UID/GID 1000 to match shared filesystem access points (if not already done in base image)
 RUN groupmod -g 1000 www-data 2>/dev/null || true && \
